@@ -26,7 +26,7 @@ from AsyncRunner import AsyncRunner
 import asyncio
 
 # Basic usage
-result = AsyncRunner.run_sync(asyncio.sleep(1, "Hello, AsyncRunner!"))
+result = AsyncRunner.run(asyncio.sleep(1, "Hello, AsyncRunner!"))
 print(result)  # Output: Hello, AsyncRunner!
 
 # With a coroutine function
@@ -35,7 +35,7 @@ async def greet(name):
     return f"Hello, {name}!"
 
 # Run the coroutine
-message = AsyncRunner.run_sync(greet("World"))
+message = AsyncRunner.run(greet("World"))
 print(message)  # Output: Hello, World!
 ```
 
@@ -63,28 +63,28 @@ Configure temporary loop behavior.
 
 ```python
 # Uses the global event loop
-result = AsyncRunner.run_sync(my_async_function())
+result = AsyncRunner.run(my_async_function())
 ```
 
 ### Using Temporary Loop
 
 ```python
 # Creates a new temporary event loop
-result = AsyncRunner.run_sync(my_async_function(), global_loop=False)
+result = AsyncRunner.run(my_async_function(), global_loop=False)
 ```
 
 ### Running Synchronous Functions
 
 ```python
 # Run a synchronous function
-result = AsyncRunner.run_sync(lambda: "This runs synchronously", run_sync_if_not_coro=True)
+result = AsyncRunner.run(lambda: "This runs synchronously", run_sync_if_not_coro=True)
 ```
 
 ## Error Handling
 
 ```python
 try:
-    result = AsyncRunner.run_sync(not_a_coroutine)
+    result = AsyncRunner.run(not_a_coroutine)
 except AsyncRunner.NotACoroutineError as e:
     print(f"Error: {e}")
 ```
