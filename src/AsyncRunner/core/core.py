@@ -14,6 +14,8 @@ import inspect
 from concurrent.futures import Future
 from typing import Any, Coroutine, Final, List, Optional
 
+from Logger import Logger
+
 
 __all__: Final[List[str]] = ["AsyncRunner"]
 
@@ -35,13 +37,16 @@ class AsyncRunner:
     """
 
     # The global loop
-    _global_loop: Optional[asyncio.AbstractEventLoop] = None
+    _GLOBAL_LOOP: Optional[asyncio.AbstractEventLoop] = None
+
+    # Initialize this class' Logger instance
+    _LOGGER: Final[Logger] = Logger.get_logger(name=__name__)
 
     # The temporary loop cache
-    _temp_loop_cache: Optional[asyncio.AbstractEventLoop] = None
+    _TEMP_LOOP_CACHE: Optional[asyncio.AbstractEventLoop] = None
 
     # Whether to persist the temporary loop
-    _temp_loop_persistent: bool = False
+    _TEMP_LOOP_PERSISTENT: bool = False
 
     @classmethod
     def set_temp_loop_mode(
@@ -57,7 +62,7 @@ class AsyncRunner:
         :return: None
         :rtype: None
         """
-        cls._temp_loop_persistent = persistent
+        cls._TEMP_LOOP_PERSISTENT = persistent
 
     @classmethod
     def is_coroutine(
@@ -93,27 +98,27 @@ class AsyncRunner:
         # Check if global loop is available
         if global_loop:
             # Check if global loop is available and create a new one if not
-            if cls._global_loop is None or cls._global_loop.is_closed():
+            if cls._GLOBAL_LOOP is None or cls._GLOBAL_LOOP.is_closed():
 
                 # Create a new global loop
-                cls._global_loop = asyncio.new_event_loop()
+                cls._GLOBAL_LOOP = asyncio.new_event_loop()
 
                 # Set the global loop
-                asyncio.set_event_loop(cls._global_loop)
+                asyncio.set_event_loop(cls._GLOBAL_LOOP)
 
             # Return the global loop
-            return cls._global_loop
+            return cls._GLOBAL_LOOP
 
         # If no global loop is available, create a temporary loop
         else:
             # Check if temporary loop is available and create a new one if not
-            if cls._temp_loop_cache is None or cls._temp_loop_cache.is_closed():
+            if cls._TEMP_LOOP_CACHE is None or cls._TEMP_LOOP_CACHE.is_closed():
 
                 # Create a new temporary loop
-                cls._temp_loop_cache = asyncio.new_event_loop()
+                cls._TEMP_LOOP_CACHE = asyncio.new_event_loop()
 
             # Return the temporary loop
-            return cls._temp_loop_cache
+            return cls._TEMP_LOOP_CACHE
 
     @classmethod
     def _prepare_coroutine(
@@ -189,23 +194,65 @@ class AsyncRunner:
         try:
             # Get the running loop
             running_loop = asyncio.get_running_loop()
+
             # Run the coroutine
             future: Future = asyncio.run_coroutine_threadsafe(coro_obj, running_loop)
+
+            # Check if the future is done
+            if not future.done():
+                # Wait for the future to complete
+                future.result()
+
             # Return the result
             return future.result()
-        except RuntimeError:
+        except asyncio.CancelledError as ce:
+            # Log the exception
+            cls._LOGGER.exception(
+                exception=ce,
+                message=f"Coroutine {coro_or_callable} was cancelled.",
+            )
+
+            # Return None
+            return None
+        except asyncio.TimeoutError as te:
+            # Log the exception
+            cls._LOGGER.exception(
+                exception=te,
+                message=f"Coroutine {coro_or_callable} timed out.",
+            )
+
+            # Return None
+            return None
+        except RuntimeError as re:
+            # Log the exception
+            cls._LOGGER.exception(
+                exception=re,
+                message=f"Caught RuntimeError. Creating a new loop.",
+            )
+
+            # Get or create a new loop
             loop: asyncio.AbstractEventLoop = cls._get_or_create_loop(global_loop)
+
             try:
                 # Run the coroutine
                 return loop.run_until_complete(coro_obj)
             finally:
                 # Close the loop if it is not persistent
-                if not global_loop and not cls._temp_loop_persistent:
+                if not global_loop and not cls._TEMP_LOOP_PERSISTENT:
                     # Close the loop
                     loop.close()
 
                     # Set the temporary loop cache to None
-                    cls._temp_loop_cache = None
+                    cls._TEMP_LOOP_CACHE = None
+        except Exception as e:
+            # Log the exception
+            cls._LOGGER.exception(
+                exception=e,
+                message=f"Caught an exception while running coroutine {coro_or_callable}. Re-raising.",
+            )
+
+            # Re-raise the exception to the caller
+            raise e
 
     @classmethod
     def run(

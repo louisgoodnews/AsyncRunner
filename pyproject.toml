@@ -26,7 +26,9 @@ classifiers = [
     "Topic :: Utilities",
 ]
 requires-python = ">=3.8"
-dependencies = []
+dependencies = [
+    "logger @ git+https://github.com/louisgoodnews/Logger.git",
+]
 
 [project.urls]
 Homepage = "https://github.com/louisgoodnews/AsyncRunner"
