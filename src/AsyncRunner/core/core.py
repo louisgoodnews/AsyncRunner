@@ -189,7 +189,7 @@ class AsyncRunner:
                 )
 
         # Prepare coroutine object
-        coro_obj = cls._prepare_coroutine(coro_or_callable)
+        coro_obj: Coroutine = cls._prepare_coroutine(coro_or_callable)
 
         try:
             # Get the running loop
